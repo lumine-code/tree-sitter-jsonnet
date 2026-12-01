@@ -163,6 +163,10 @@
         },
         {
           "type": "SYMBOL",
+          "name": "importbin"
+        },
+        {
+          "type": "SYMBOL",
           "name": "error"
         },
         {
@@ -1248,6 +1252,24 @@
         {
           "type": "STRING",
           "value": "importstr"
+        },
+        {
+          "type": "ALIAS",
+          "content": {
+            "type": "SYMBOL",
+            "name": "_quoted_string"
+          },
+          "named": true,
+          "value": "string"
+        }
+      ]
+    },
+    "importbin": {
+      "type": "SEQ",
+      "members": [
+        {
+          "type": "STRING",
+          "value": "importbin"
         },
         {
           "type": "ALIAS",

@@ -68,6 +68,7 @@ module.exports = grammar({
                 $._assert_expr,
                 $.import,
                 $.importstr,
+                $.importbin,
                 $.error,
                 $.in_super,
                 $.parenthesis,
@@ -227,6 +228,9 @@ module.exports = grammar({
 
         // importstr string
         importstr: ($) => seq("importstr", alias($._quoted_string, $.string)),
+
+        // importbin string
+        importbin: ($) => seq("importbin", alias($._quoted_string, $.string)),
 
         // error expr
         error: ($) => prec.right(seq("error", $._expr)),

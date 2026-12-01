@@ -1,0 +1,31 @@
+======================
+Binary imports accept regular and verbatim quoted paths
+======================
+
+[importbin 'lib/data.bin', importbin @"C:\lib\data.bin"]
+
+---
+
+(document
+  (array
+    (importbin
+      (string
+        (string_start)
+        (string_content)
+        (string_end)))
+    (importbin
+      (string
+        (string_start)
+        (string_content)
+        (string_end)))))
+
+======================
+Binary import paths cannot be text blocks
+:error
+======================
+
+importbin |||
+  lib/data.bin
+|||
+
+---

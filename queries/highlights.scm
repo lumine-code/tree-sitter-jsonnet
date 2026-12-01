@@ -77,8 +77,9 @@
 
 ; Imports
 [
-  (import)
-  (importstr)
+  "import"
+  "importstr"
+  "importbin"
 ] @include
 
 ; References
