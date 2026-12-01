@@ -1,52 +1,61 @@
 {
-  "name": "tree-sitter-jsonnet",
-  "version": "0.0.1",
-  "description": "jsonnet grammar for tree-sitter",
+  "name": "@lumine-code/tree-sitter-jsonnet",
+  "author": "lumine-code",
+  "version": "1.0.0",
+  "description": "Parses Jsonnet with Tree-sitter.",
   "main": "bindings/node",
   "types": "bindings/node",
+  "repository": "https://github.com/lumine-code/tree-sitter-jsonnet",
+  "bugs": "https://github.com/lumine-code/tree-sitter-jsonnet/issues",
+  "homepage": "https://github.com/lumine-code/tree-sitter-jsonnet",
+  "license": "MIT",
+  "engines": {
+    "node": ">=24"
+  },
+  "packageManager": "npm@12.2.1",
   "keywords": [
-    "parsing",
+    "tree-sitter",
+    "jsonnet",
+    "libsonnet",
     "incremental"
   ],
   "files": [
+    "bindings/node",
     "grammar.js",
+    "queries",
+    "src",
     "binding.gyp",
-    "prebuilds/**",
-    "bindings/node/*",
-    "queries/*",
-    "src/**"
+    "tree-sitter.json",
+    "LICENSE",
+    "THIRD_PARTY_NOTICES",
+    "prebuilds"
   ],
   "dependencies": {
-    "node-addon-api": "^7.1.0",
-    "node-gyp-build": "^4.8.0"
+    "node-addon-api": "^8.9.2",
+    "node-gyp-build": "^4.8.4"
+  },
+  "devDependencies": {
+    "tree-sitter-cli": "0.27.2",
+    "prebuildify": "^6.0.1",
+    "web-tree-sitter": "0.27.2"
   },
   "peerDependencies": {
     "tree-sitter": "^0.21.0"
   },
   "peerDependenciesMeta": {
-    "tree_sitter": {
+    "tree-sitter": {
       "optional": true
     }
   },
-  "devDependencies": {
-    "tree-sitter-cli": "^0.22.6",
-    "prebuildify": "^6.0.0"
-  },
   "scripts": {
-    "build_init": "tree-sitter generate && node-gyp configure && node-gyp build",
-    "build": "tree-sitter generate && node-gyp build",
-    "test": "tree-sitter test",
-    "build-test": "tree-sitter generate && node-gyp build && tree-sitter test",
+    "generate": "tree-sitter generate --abi 14",
+    "build": "npm run generate && node-gyp rebuild",
+    "build:wasm": "tree-sitter build --wasm",
+    "test": "tree-sitter test && node --test test/wasm.test.mjs",
     "install": "node-gyp-build",
     "prebuildify": "prebuildify --napi --strip"
   },
-  "tree-sitter": [
-    {
-      "scope": "source.jsonnet",
-      "file-types": [
-        "jsonnet"
-      ],
-      "injection-regex": "jsonnet"
-    }
-  ]
+  "allowScripts": {
+    "tree-sitter-cli@0.27.2": true
+  }
 }

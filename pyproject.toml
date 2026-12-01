@@ -1,25 +1,25 @@
 [build-system]
-requires = ["setuptools>=42", "wheel"]
+requires = ["setuptools>=77", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "tree-sitter-jsonnet"
-description = "Jsonnet grammar for tree-sitter"
-version = "0.0.1"
+description = "Parses Jsonnet with Tree-sitter."
+version = "1.0.0"
 keywords = ["incremental", "parsing", "tree-sitter", "jsonnet"]
 classifiers = [
   "Intended Audience :: Developers",
-  "License :: OSI Approved :: MIT License",
   "Topic :: Software Development :: Compilers",
   "Topic :: Text Processing :: Linguistic",
   "Typing :: Typed"
 ]
 requires-python = ">=3.8"
-license.text = "MIT"
+license = "MIT"
+license-files = ["LICENSE", "THIRD_PARTY_NOTICES"]
 readme = "README.md"
 
 [project.urls]
-Homepage = "https://github.com/tree-sitter/tree-sitter-jsonnet"
+Homepage = "https://github.com/lumine-code/tree-sitter-jsonnet"
 
 [project.optional-dependencies]
 core = ["tree-sitter~=0.21"]

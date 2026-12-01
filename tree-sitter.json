@@ -1,0 +1,34 @@
+{
+  "$schema": "https://tree-sitter.github.io/tree-sitter/assets/schemas/config.schema.json",
+  "grammars": [
+    {
+      "name": "jsonnet",
+      "scope": "source.jsonnet",
+      "injection-regex": "^jsonnet$",
+      "file-types": [
+        "jsonnet",
+        "libsonnet"
+      ],
+      "highlights": "queries/highlights.scm"
+    }
+  ],
+  "metadata": {
+    "version": "1.0.0",
+    "license": "MIT",
+    "description": "Parses Jsonnet with Tree-sitter.",
+    "authors": [
+      {
+        "name": "lumine-code"
+      }
+    ],
+    "links": {
+      "repository": "https://github.com/lumine-code/tree-sitter-jsonnet"
+    }
+  },
+  "bindings": {
+    "node": true,
+    "rust": true,
+    "python": true,
+    "swift": true
+  }
+}
