@@ -35,13 +35,20 @@ after(() => {
     if (buildDirectory) rmdirSync(buildDirectory);
 });
 
+function stringTokenTexts(rootNode) {
+    return rootNode
+        .descendantsOfType(stringNodes)
+        .filter((node) => node.isNamed)
+        .map((node) => node.text);
+}
+
 function parseWith(parser, source) {
     const tree = parser.parse(source);
     try {
         const { rootNode } = tree;
         return {
             hasError: rootNode.hasError,
-            tokens: rootNode.descendantsOfType(stringNodes).map((node) => node.text),
+            tokens: stringTokenTexts(rootNode),
         };
     } finally {
         tree.delete();
@@ -77,6 +84,27 @@ test("a text block retains its CRLF content and exact closing delimiter", (t) =>
     });
 });
 
+test("quoted and verbatim strings use their own escape rules", (t) => {
+    const parser = new Parser().setLanguage(language);
+    t.after(() => parser.delete());
+
+    const cases = [
+        ["'don\\'t'", ["'", "don\\'t", "'"]],
+        ['"a\nb"', ['"', "a\nb", '"']],
+        ["'\\u0041'", ["'", "\\u0041", "'"]],
+        ['@"C:\\Windows"', ['@"', "C:\\Windows", '"']],
+        ["import @'C:\\vendor'", ["@'", "C:\\vendor", "'"]],
+        ["@'a''b\nc'", ["@'", "a''b\nc", "'"]],
+        ['@"a""b"', ['@"', 'a""b', '"']],
+    ];
+    for (const [source, tokens] of cases) {
+        assert.deepEqual(parseWith(parser, source), { hasError: false, tokens }, source);
+    }
+    for (const source of ['"\\u041"', '"\\z"', '@ "split"']) {
+        assert.equal(parseWith(parser, source).hasError, true, source);
+    }
+});
+
 test("adding the trim marker incrementally updates the start token", (t) => {
     const parser = new Parser().setLanguage(language);
     t.after(() => parser.delete());
@@ -95,8 +123,5 @@ test("adding the trim marker incrementally updates the start token", (t) => {
     t.after(() => updated.delete());
 
     assert.equal(updated.rootNode.hasError, false);
-    assert.deepEqual(
-        updated.rootNode.descendantsOfType(stringNodes).map((node) => node.text),
-        ["|||-", "\n  text\n", "|||"],
-    );
+    assert.deepEqual(stringTokenTexts(updated.rootNode), ["|||-", "\n  text\n", "|||"]);
 });

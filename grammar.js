@@ -372,29 +372,25 @@ module.exports = grammar({
 
         _quoted_string: ($) =>
             choice(
-                // Single Quotes
                 seq(
-                    optional("@"),
-                    alias($._single, $.string_start),
-                    alias($._single, $.string_end),
+                    alias("'", $.string_start),
+                    optional(alias($._str_single, $.string_content)),
+                    alias($._single_end, $.string_end),
                 ),
                 seq(
-                    optional("@"),
-                    alias($._single, $.string_start),
-                    alias($._str_single, $.string_content),
-                    alias($._single, $.string_end),
-                ),
-                // Double Quotes
-                seq(
-                    optional("@"),
-                    alias($._double, $.string_start),
-                    alias($._double, $.string_end),
+                    alias('"', $.string_start),
+                    optional(alias($._str_double, $.string_content)),
+                    alias($._double_end, $.string_end),
                 ),
                 seq(
-                    optional("@"),
-                    alias($._double, $.string_start),
-                    alias($._str_double, $.string_content),
-                    alias($._double, $.string_end),
+                    alias("@'", $.string_start),
+                    optional(alias($._verbatim_single, $.string_content)),
+                    alias($._single_end, $.string_end),
+                ),
+                seq(
+                    alias('@"', $.string_start),
+                    optional(alias($._verbatim_double, $.string_content)),
+                    alias($._double_end, $.string_end),
                 ),
             ),
 
@@ -405,13 +401,13 @@ module.exports = grammar({
                 alias($._string_end, $.string_end),
             ),
 
-        _single: () => "'",
-        _double: () => '"',
+        _single_end: () => token.immediate("'"),
+        _double_end: () => token.immediate('"'),
 
         _str_double: ($) =>
             repeat1(
                 choice(
-                    token.immediate(prec(1, /[^\\"\n]+/)),
+                    token.immediate(prec(1, /[^\\"]+/)),
                     $.escape_sequence,
                 ),
             ),
@@ -419,13 +415,18 @@ module.exports = grammar({
         _str_single: ($) =>
             repeat1(
                 choice(
-                    token.immediate(prec(1, /[^\\'\n]+/)),
+                    token.immediate(prec(1, /[^\\']+/)),
                     $.escape_sequence,
                 ),
             ),
 
+        _verbatim_single: () => token.immediate(repeat1(choice(/[^']+/, "''"))),
+        _verbatim_double: () => token.immediate(repeat1(choice(/[^"]+/, '""'))),
+
         escape_sequence: () =>
-            token.immediate(seq("\\", /(\"|\\|\/|b|f|n|r|t|u)/)),
+            token.immediate(
+                seq("\\", choice("'", '"', "\\", "/", /[bfnrt]/, /u[0-9a-fA-F]{4}/)),
+            ),
     },
 });
 

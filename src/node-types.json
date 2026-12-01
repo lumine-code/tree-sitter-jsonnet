@@ -3863,11 +3863,6 @@
     "fields": {}
   },
   {
-    "type": "string_start",
-    "named": true,
-    "fields": {}
-  },
-  {
     "type": "unary",
     "named": true,
     "fields": {
@@ -4111,10 +4106,6 @@
     "named": false
   },
   {
-    "type": "@",
-    "named": false
-  },
-  {
     "type": "[",
     "named": false
   },
@@ -4205,6 +4196,10 @@
   },
   {
     "type": "self",
+    "named": true
+  },
+  {
+    "type": "string_start",
     "named": true
   },
   {
