@@ -15,9 +15,6 @@ const PREC = {
     bitor: 4,
     and: 3,
     or: 2,
-    // This is not in the spec, which is why we go from 2 to 13 above
-    // while in the spec it is going from 1 to 12.
-    member: 1,
 };
 
 module.exports = grammar({
@@ -26,7 +23,11 @@ module.exports = grammar({
     externals: ($) => [$._string_start, $._string_content, $._string_end],
     word: ($) => $._ident,
     inline: ($) => [$.h, $.objinside],
-    conflicts: () => [],
+    conflicts: ($) => [
+        // Defer choosing an ordinary object or a comprehension until `for`.
+        [$.member, $.objforloop],
+        [$.fieldname, $._comprehension_field],
+    ],
 
     rules: {
         document: ($) => $._expr,
@@ -86,7 +87,7 @@ module.exports = grammar({
 
         // Types
         number: ($) => $._number,
-        string: ($) => $._string,
+        string: ($) => choice($._quoted_string, $._text_block),
         object: ($) => seq("{", optional($.objinside), "}"),
         array: ($) => seq("[", commaSep($._expr, true), "]"),
 
@@ -222,10 +223,10 @@ module.exports = grammar({
         _assert_expr: ($) => prec.right(seq($.assert, ";", $._expr)),
 
         // import string
-        import: ($) => seq("import", $.string),
+        import: ($) => seq("import", alias($._quoted_string, $.string)),
 
         // importstr string
-        importstr: ($) => seq("importstr", $.string),
+        importstr: ($) => seq("importstr", alias($._quoted_string, $.string)),
 
         // error expr
         error: ($) => prec.right(seq("error", $._expr)),
@@ -235,24 +236,33 @@ module.exports = grammar({
         parenthesis: ($) => seq("(", $._expr, ")"),
 
         objinside: ($) =>
-            choice(
-                // seq($.member, repeat(seq(",", $.member)), optional(",")),
-                commaSep1($.member, true),
-                $.objforloop,
-            ),
+            choice(commaSep1($.member, true), $.objforloop),
 
         objforloop: ($) =>
             seq(
                 repeat(seq($.objlocal, ",")),
-                $.field,
+                alias($._comprehension_field, $.field),
                 repeat(seq(",", $.objlocal)),
                 optional(","),
                 $.forspec,
                 optional($.compspec),
             ),
 
-        member: ($) =>
-            prec.right(PREC.member, choice($.objlocal, $.assert, $.field)),
+        // A comprehension has one computed field with ordinary visibility.
+        _comprehension_field: ($) =>
+            choice(
+                seq(alias($._computed_fieldname, $.fieldname), optional("+"), ":", $._expr),
+                seq(
+                    field("function", alias($._computed_fieldname, $.fieldname)),
+                    "(",
+                    optional($.params),
+                    ")",
+                    ":",
+                    $._expr,
+                ),
+            ),
+
+        member: ($) => choice($.objlocal, $.assert, $.field),
 
         field: ($) =>
             choice(
@@ -275,8 +285,8 @@ module.exports = grammar({
         forspec: ($) => seq("for", $.id, "in", $._expr),
         ifspec: ($) => seq("if", $._expr),
 
-        fieldname: ($) =>
-            prec.right(choice($.id, $.string, seq("[", $._expr, "]"))),
+        fieldname: ($) => choice($.id, $.string, $._computed_fieldname),
+        _computed_fieldname: ($) => seq("[", $._expr, "]"),
 
         // assert in objects
         assert: ($) => seq("assert", $._expr, optional(seq(":", $._expr))),
@@ -360,7 +370,7 @@ module.exports = grammar({
             );
         },
 
-        _string: ($) =>
+        _quoted_string: ($) =>
             choice(
                 // Single Quotes
                 seq(
@@ -386,13 +396,13 @@ module.exports = grammar({
                     alias($._str_double, $.string_content),
                     alias($._double, $.string_end),
                 ),
-                // ||| Quotes
-                seq(
-                    optional("@"),
-                    alias($._string_start, $.string_start),
-                    alias($._string_content, $.string_content),
-                    alias($._string_end, $.string_end),
-                ),
+            ),
+
+        _text_block: ($) =>
+            seq(
+                alias($._string_start, $.string_start),
+                alias($._string_content, $.string_content),
+                alias($._string_end, $.string_end),
             ),
 
         _single: () => "'",

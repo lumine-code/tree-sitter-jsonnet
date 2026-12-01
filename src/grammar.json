@@ -1,4 +1,5 @@
 {
+  "$schema": "https://tree-sitter.github.io/tree-sitter/assets/schemas/grammar.schema.json",
   "name": "jsonnet",
   "word": "_ident",
   "rules": {
@@ -211,8 +212,17 @@
       "name": "_number"
     },
     "string": {
-      "type": "SYMBOL",
-      "name": "_string"
+      "type": "CHOICE",
+      "members": [
+        {
+          "type": "SYMBOL",
+          "name": "_quoted_string"
+        },
+        {
+          "type": "SYMBOL",
+          "name": "_text_block"
+        }
+      ]
     },
     "object": {
       "type": "SEQ",
@@ -1222,8 +1232,13 @@
           "value": "import"
         },
         {
-          "type": "SYMBOL",
-          "name": "string"
+          "type": "ALIAS",
+          "content": {
+            "type": "SYMBOL",
+            "name": "_quoted_string"
+          },
+          "named": true,
+          "value": "string"
         }
       ]
     },
@@ -1235,8 +1250,13 @@
           "value": "importstr"
         },
         {
-          "type": "SYMBOL",
-          "name": "string"
+          "type": "ALIAS",
+          "content": {
+            "type": "SYMBOL",
+            "name": "_quoted_string"
+          },
+          "named": true,
+          "value": "string"
         }
       ]
     },
@@ -1361,8 +1381,13 @@
           }
         },
         {
-          "type": "SYMBOL",
-          "name": "field"
+          "type": "ALIAS",
+          "content": {
+            "type": "SYMBOL",
+            "name": "_comprehension_field"
+          },
+          "named": true,
+          "value": "field"
         },
         {
           "type": "REPEAT",
@@ -1410,26 +1435,107 @@
         }
       ]
     },
+    "_comprehension_field": {
+      "type": "CHOICE",
+      "members": [
+        {
+          "type": "SEQ",
+          "members": [
+            {
+              "type": "ALIAS",
+              "content": {
+                "type": "SYMBOL",
+                "name": "_computed_fieldname"
+              },
+              "named": true,
+              "value": "fieldname"
+            },
+            {
+              "type": "CHOICE",
+              "members": [
+                {
+                  "type": "STRING",
+                  "value": "+"
+                },
+                {
+                  "type": "BLANK"
+                }
+              ]
+            },
+            {
+              "type": "STRING",
+              "value": ":"
+            },
+            {
+              "type": "SYMBOL",
+              "name": "_expr"
+            }
+          ]
+        },
+        {
+          "type": "SEQ",
+          "members": [
+            {
+              "type": "FIELD",
+              "name": "function",
+              "content": {
+                "type": "ALIAS",
+                "content": {
+                  "type": "SYMBOL",
+                  "name": "_computed_fieldname"
+                },
+                "named": true,
+                "value": "fieldname"
+              }
+            },
+            {
+              "type": "STRING",
+              "value": "("
+            },
+            {
+              "type": "CHOICE",
+              "members": [
+                {
+                  "type": "SYMBOL",
+                  "name": "params"
+                },
+                {
+                  "type": "BLANK"
+                }
+              ]
+            },
+            {
+              "type": "STRING",
+              "value": ")"
+            },
+            {
+              "type": "STRING",
+              "value": ":"
+            },
+            {
+              "type": "SYMBOL",
+              "name": "_expr"
+            }
+          ]
+        }
+      ]
+    },
     "member": {
-      "type": "PREC_RIGHT",
-      "value": 1,
-      "content": {
-        "type": "CHOICE",
-        "members": [
-          {
-            "type": "SYMBOL",
-            "name": "objlocal"
-          },
-          {
-            "type": "SYMBOL",
-            "name": "assert"
-          },
-          {
-            "type": "SYMBOL",
-            "name": "field"
-          }
-        ]
-      }
+      "type": "CHOICE",
+      "members": [
+        {
+          "type": "SYMBOL",
+          "name": "objlocal"
+        },
+        {
+          "type": "SYMBOL",
+          "name": "assert"
+        },
+        {
+          "type": "SYMBOL",
+          "name": "field"
+        }
+      ]
     },
     "field": {
       "type": "CHOICE",
@@ -1587,38 +1693,38 @@
       ]
     },
     "fieldname": {
-      "type": "PREC_RIGHT",
-      "value": 0,
-      "content": {
-        "type": "CHOICE",
-        "members": [
-          {
-            "type": "SYMBOL",
-            "name": "id"
-          },
-          {
-            "type": "SYMBOL",
-            "name": "string"
-          },
-          {
-            "type": "SEQ",
-            "members": [
-              {
-                "type": "STRING",
-                "value": "["
-              },
-              {
-                "type": "SYMBOL",
-                "name": "_expr"
-              },
-              {
-                "type": "STRING",
-                "value": "]"
-              }
-            ]
-          }
-        ]
-      }
+      "type": "CHOICE",
+      "members": [
+        {
+          "type": "SYMBOL",
+          "name": "id"
+        },
+        {
+          "type": "SYMBOL",
+          "name": "string"
+        },
+        {
+          "type": "SYMBOL",
+          "name": "_computed_fieldname"
+        }
+      ]
+    },
+    "_computed_fieldname": {
+      "type": "SEQ",
+      "members": [
+        {
+          "type": "STRING",
+          "value": "["
+        },
+        {
+          "type": "SYMBOL",
+          "name": "_expr"
+        },
+        {
+          "type": "STRING",
+          "value": "]"
+        }
+      ]
     },
     "assert": {
       "type": "SEQ",
@@ -2314,7 +2420,7 @@
         ]
       }
     },
-    "_string": {
+    "_quoted_string": {
       "type": "CHOICE",
       "members": [
         {
@@ -2474,50 +2580,38 @@
               "value": "string_end"
             }
           ]
+        }
+      ]
+    },
+    "_text_block": {
+      "type": "SEQ",
+      "members": [
+        {
+          "type": "ALIAS",
+          "content": {
+            "type": "SYMBOL",
+            "name": "_string_start"
+          },
+          "named": true,
+          "value": "string_start"
         },
         {
-          "type": "SEQ",
-          "members": [
-            {
-              "type": "CHOICE",
-              "members": [
-                {
-                  "type": "STRING",
-                  "value": "@"
-                },
-                {
-                  "type": "BLANK"
-                }
-              ]
-            },
-            {
-              "type": "ALIAS",
-              "content": {
-                "type": "SYMBOL",
-                "name": "_string_start"
-              },
-              "named": true,
-              "value": "string_start"
-            },
-            {
-              "type": "ALIAS",
-              "content": {
-                "type": "SYMBOL",
-                "name": "_string_content"
-              },
-              "named": true,
-              "value": "string_content"
-            },
-            {
-              "type": "ALIAS",
-              "content": {
-                "type": "SYMBOL",
-                "name": "_string_end"
-              },
-              "named": true,
-              "value": "string_end"
-            }
-          ]
+          "type": "ALIAS",
+          "content": {
+            "type": "SYMBOL",
+            "name": "_string_content"
+          },
+          "named": true,
+          "value": "string_content"
+        },
+        {
+          "type": "ALIAS",
+          "content": {
+            "type": "SYMBOL",
+            "name": "_string_end"
+          },
+          "named": true,
+          "value": "string_end"
         }
       ]
     },
@@ -2602,7 +2696,16 @@
       "name": "comment"
     }
   ],
-  "conflicts": [],
+  "conflicts": [
+    [
+      "member",
+      "objforloop"
+    ],
+    [
+      "fieldname",
+      "_comprehension_field"
+    ]
+  ],
   "precedences": [],
   "externals": [
     {
@@ -2622,5 +2725,6 @@
     "h",
     "objinside"
   ],
-  "supertypes": []
+  "supertypes": [],
+  "reserved": {}
 }

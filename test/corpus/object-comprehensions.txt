@@ -1,0 +1,156 @@
+======================
+Optional comma before for
+======================
+
+{ [key]: key, for key in ['one', 'two'] }
+
+---
+
+(document
+  (object
+    (objforloop
+      (field
+        (fieldname
+          (id))
+        (id))
+      (forspec
+        (id)
+        (array
+          (string
+            (string_start)
+            (string_content)
+            (string_end))
+          (string
+            (string_start)
+            (string_content)
+            (string_end)))))))
+
+======================
+Local bindings before and after the field
+======================
+
+{
+  local x = 1,
+  local y = 2,
+  [key]: x + y + z,
+  local z = 3,
+  for key in ['one'] if key != ''
+}
+
+---
+
+(document
+  (object
+    (objforloop
+      (objlocal
+        (local)
+        (bind
+          (id)
+          (number)))
+      (objlocal
+        (local)
+        (bind
+          (id)
+          (number)))
+      (field
+        (fieldname
+          (id))
+        (binary
+          (binary
+            (id)
+            (additive)
+            (id))
+          (additive)
+          (id)))
+      (objlocal
+        (local)
+        (bind
+          (id)
+          (number)))
+      (forspec
+        (id)
+        (array
+          (string
+            (string_start)
+            (string_content)
+            (string_end))))
+      (compspec
+        (ifspec
+          (binary
+            (id)
+            (equality)
+            (string
+              (string_start)
+              (string_end))))))))
+
+======================
+Ordinary computed fields after a local binding
+======================
+
+{ local key = 'one', [key]: 1, two: 2 }
+
+---
+
+(document
+  (object
+    (member
+      (objlocal
+        (local)
+        (bind
+          (id)
+          (string
+            (string_start)
+            (string_content)
+            (string_end)))))
+    (member
+      (field
+        (fieldname
+          (id))
+        (number)))
+    (member
+      (field
+        (fieldname
+          (id))
+        (number)))))
+
+======================
+Object comprehensions reject assertions
+:error
+======================
+
+{ assert true, [key]: key for key in ['one'] }
+
+---
+
+
+
+======================
+Object comprehensions reject multiple fields
+:error
+======================
+
+{ [key]: key, [key + '2']: key for key in ['one'] }
+
+---
+
+
+
+======================
+Object comprehensions reject static field names
+:error
+======================
+
+{ one: key for key in ['one'] }
+
+---
+
+
+
+======================
+Object comprehensions reject hidden fields
+:error
+======================
+
+{ [key]:: key for key in ['one'] }
+
+---

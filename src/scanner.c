@@ -1,176 +1,139 @@
-// https://github.com/Azganoth/tree-sitter-lua/blob/master/src/scanner.cc
-// https://github.com/MunifTanjim/tree-sitter-lua/
-// and now here
-
-#include <wctype.h>
-#include <stdio.h>
+// Derived from the Tree-sitter Lua scanners listed in THIRD_PARTY_NOTICES.
+#include "tree_sitter/array.h"
 #include "tree_sitter/parser.h"
 
-enum TokenType {
-  STRING_START,
-  STRING_CONTENT,
-  STRING_END,
-};
+enum TokenType { STRING_START, STRING_CONTENT, STRING_END };
+enum ScannerState { OUTSIDE_BLOCK, INSIDE_BLOCK, AT_BLOCK_END };
 
-static inline void consume(TSLexer *lexer) { lexer->advance(lexer, false); }
-static inline void skip(TSLexer *lexer) { lexer->advance(lexer, true); }
-
-static inline bool consume_char(char c, TSLexer *lexer) {
-  if (lexer->lookahead != c) {
-    return false;
-  }
-
-  consume(lexer);
-  return true;
+void *tree_sitter_jsonnet_external_scanner_create(void) {
+  return ts_calloc(1, sizeof(enum ScannerState));
 }
 
-static inline uint8_t consume_and_count_char(char c, TSLexer *lexer) {
-  uint8_t count = 0;
-  while (lexer->lookahead == c) {
-    ++count;
-    consume(lexer);
-  }
-  return count;
-}
-
-static inline void skip_whitespaces(TSLexer *lexer) {
-  while (iswspace(lexer->lookahead)) {
-    skip(lexer);
-  }
-}
-
-void *tree_sitter_jsonnet_external_scanner_create() { return NULL; }
-void tree_sitter_jsonnet_external_scanner_destroy(void *payload) {}
-
-enum InsideNode { INSIDE_NONE,  INSIDE_STRING };
-
-uint8_t inside_node = INSIDE_NONE;
-char ending_char = 0;
-uint8_t level_count = 0;
-
-static inline void reset_state() {
-  inside_node = INSIDE_NONE;
-  ending_char = 0;
-  level_count = 0;
+void tree_sitter_jsonnet_external_scanner_destroy(void *payload) {
+  ts_free(payload);
 }
 
 unsigned tree_sitter_jsonnet_external_scanner_serialize(void *payload, char *buffer) {
-  buffer[0] = inside_node;
-  buffer[1] = ending_char;
-  buffer[2] = level_count;
-  return 3;
+  enum ScannerState state = *(enum ScannerState *)payload;
+  if (state == OUTSIDE_BLOCK) return 0;
+  buffer[0] = (char)state;
+  return 1;
 }
 
-void tree_sitter_jsonnet_external_scanner_deserialize(void *payload, const char *buffer, unsigned length) {
-  if (length == 0) return;
-  inside_node = buffer[0];
-  if (length == 1) return;
-  ending_char = buffer[1];
-  if (length == 2) return;
-  level_count = buffer[2];
+void tree_sitter_jsonnet_external_scanner_deserialize(void *payload, const char *buffer,
+                                                      unsigned length) {
+  enum ScannerState *state = payload;
+  *state = length == 1 ? (enum ScannerState)buffer[0] : OUTSIDE_BLOCK;
+}
+
+static bool consume_char(TSLexer *lexer, char c) {
+  if (lexer->lookahead != c) return false;
+  lexer->advance(lexer, false);
+  return true;
+}
+
+static bool at_indent(const TSLexer *lexer) {
+  return lexer->lookahead == ' ' || lexer->lookahead == '\t';
+}
+
+static bool at_newline(const TSLexer *lexer) {
+  return lexer->lookahead == '\n' || lexer->lookahead == '\r';
+}
+
+static bool scan_bars(TSLexer *lexer) {
+  return consume_char(lexer, '|') && consume_char(lexer, '|') && consume_char(lexer, '|');
+}
+
+static bool consume_newline(TSLexer *lexer) {
+  consume_char(lexer, '\r');
+  return consume_char(lexer, '\n');
+}
+
+static bool scan_opening_line_end(TSLexer *lexer) {
+  while (at_indent(lexer)) lexer->advance(lexer, false);
+  return consume_newline(lexer);
 }
 
 static bool scan_block_start(TSLexer *lexer) {
-  if (consume_char('|', lexer) && consume_char('|', lexer) && consume_char('|', lexer)) {
-    return true;
-  }
-
-  return false;
+  while (at_indent(lexer) || at_newline(lexer)) lexer->advance(lexer, true);
+  if (!scan_bars(lexer)) return false;
+  consume_char(lexer, '-');
+  lexer->mark_end(lexer);
+  return scan_opening_line_end(lexer);
 }
 
-static bool scan_block_end(TSLexer *lexer) {
-  if (consume_char('|', lexer) && consume_char('|', lexer) && consume_char('|', lexer)) {
-    return true;
-  }
+typedef Array(char) Indentation;
 
+static bool scan_block_lines(TSLexer *lexer, Indentation *indent) {
+  while (!lexer->eof(lexer)) {
+    lexer->mark_end(lexer);
+    if (at_newline(lexer)) {
+      if (!consume_newline(lexer)) return false;
+      continue;
+    }
+
+    uint32_t matched = 0;
+    if (indent->size == 0) {
+      // The first nonempty line establishes the exact space and tab prefix.
+      while (at_indent(lexer)) {
+        array_push(indent, (char)lexer->lookahead);
+        lexer->advance(lexer, false);
+      }
+      if (indent->size == 0) return false;
+      matched = indent->size;
+    } else {
+      while (matched < indent->size && lexer->lookahead == *array_get(indent, matched)) {
+        ++matched;
+        lexer->advance(lexer, false);
+      }
+    }
+
+    if (matched < indent->size) {
+      // A dedented line ends the body only if it holds the closing delimiter.
+      while (at_indent(lexer)) lexer->advance(lexer, false);
+      return scan_bars(lexer);
+    }
+
+    // Delimiters later on a body line, including within its indentation, are text.
+    while (lexer->lookahead != '\n' && !lexer->eof(lexer)) lexer->advance(lexer, false);
+    if (!consume_char(lexer, '\n')) return false;
+  }
   return false;
 }
 
 static bool scan_block_content(TSLexer *lexer) {
-  while (lexer->lookahead != 0) {
-    if (lexer->lookahead == '|') {
-      lexer->mark_end(lexer);
-
-      if (scan_block_end(lexer)) {
-        return true;
-      }
-    } else {
-      consume(lexer);
-    }
-  }
-
-  return false;
+  if (!scan_opening_line_end(lexer)) return false;
+  Indentation indent = array_new();
+  bool found_end = scan_block_lines(lexer, &indent);
+  array_delete(&indent);
+  return found_end;
 }
 
-static bool scan_string_start(TSLexer *lexer) {
-  if (lexer->lookahead == '"' || lexer->lookahead == '\'') {
-    inside_node = INSIDE_STRING;
-    ending_char = lexer->lookahead;
-    consume(lexer);
-    return true;
-  }
-
-  if (scan_block_start(lexer)) {
-    inside_node = INSIDE_STRING;
-    return true;
-  }
-
-  return false;
+static bool scan_block_end(TSLexer *lexer) {
+  while (at_indent(lexer)) lexer->advance(lexer, true);
+  return scan_bars(lexer);
 }
 
-static bool scan_string_end(TSLexer *lexer) {
-  if (ending_char == 0) { // block string
-    return scan_block_end(lexer);
-  }
+bool tree_sitter_jsonnet_external_scanner_scan(void *payload, TSLexer *lexer,
+                                              const bool *valid_symbols) {
+  enum ScannerState *state = payload;
 
-  if (consume_char(ending_char, lexer)) {
-    return true;
-  }
-
-  return false;
-}
-
-static bool scan_string_content(TSLexer *lexer) {
-  if (ending_char == 0) { // block string
-    return scan_block_content(lexer);
-  }
-
-  while (lexer->lookahead != '\n' && lexer->lookahead != 0 && lexer->lookahead != ending_char) {
-    while (consume_char('\\', lexer) && consume_char('z', lexer)) continue;
-
-    if (lexer->lookahead == 0) {
+  switch (*state) {
+    case OUTSIDE_BLOCK:
+      if (!valid_symbols[STRING_START] || !scan_block_start(lexer)) return false;
+      lexer->result_symbol = STRING_START;
+      *state = INSIDE_BLOCK;
       return true;
-    }
-
-    consume(lexer);
-  }
-
-  return true;
-}
-
-bool tree_sitter_jsonnet_external_scanner_scan(void *payload, TSLexer *lexer, const bool *valid_symbols) {
-  if (inside_node == INSIDE_STRING) {
-    if (valid_symbols[STRING_END] && scan_string_end(lexer)) {
-      reset_state();
-      lexer->result_symbol = STRING_END;
-      return true;
-    }
-
-    if (valid_symbols[STRING_CONTENT] && scan_string_content(lexer)) {
+    case INSIDE_BLOCK:
+      if (!valid_symbols[STRING_CONTENT] || !scan_block_content(lexer)) return false;
       lexer->result_symbol = STRING_CONTENT;
+      *state = AT_BLOCK_END;
       return true;
-    }
-
-    return false;
+    case AT_BLOCK_END:
+      if (!valid_symbols[STRING_END] || !scan_block_end(lexer)) return false;
+      lexer->result_symbol = STRING_END;
+      *state = OUTSIDE_BLOCK;
+      return true;
   }
-
-  skip_whitespaces(lexer);
-
-  if (valid_symbols[STRING_START] && scan_string_start(lexer)) {
-    lexer->result_symbol = STRING_START;
-    return true;
-  }
-
-
   return false;
 }

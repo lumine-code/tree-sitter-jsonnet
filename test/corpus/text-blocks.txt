@@ -1,0 +1,109 @@
+======================
+Trim marker and embedded delimiters in a text block
+======================
+
+{
+  text: |||-
+    a ||| b
+    |||
+  |||,
+  after: true,
+}
+
+---
+
+(document
+  (object
+    (member
+      (field
+        (fieldname
+          (id))
+        (string
+          (string_start)
+          (string_content)
+          (string_end))))
+    (member
+      (field
+        (fieldname
+          (id))
+        (true)))))
+
+======================
+Blank lines in an indented text block
+======================
+
+|||
+
+  first
+
+  last
+
+|||
+
+---
+
+(document
+  (string
+    (string_start)
+    (string_content)
+    (string_end)))
+
+======================
+Text blocks require a newline after the opening delimiter
+:error
+======================
+
+||| body |||
+
+---
+
+
+
+======================
+Text blocks require an indented first body line
+:error
+======================
+
+|||
+unindented
+|||
+
+---
+
+
+
+======================
+Text blocks reject nonempty body lines missing the indentation prefix
+:error
+======================
+
+|||
+    first
+  last
+|||
+
+---
+
+
+
+======================
+Text blocks require a dedented terminator
+:error
+======================
+
+|||
+  first
+  |||
+
+---
+
+======================
+Import paths cannot be text blocks
+:error
+======================
+
+import |||
+  file.jsonnet
+|||
+
+---
