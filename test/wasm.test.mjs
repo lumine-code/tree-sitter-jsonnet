@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, rmdirSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, rmdirSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { Language, Parser } from "web-tree-sitter";
+import { Language, Parser, Query } from "web-tree-sitter";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const require = createRequire(import.meta.url);
@@ -103,6 +103,42 @@ test("quoted and verbatim strings use their own escape rules", (t) => {
     for (const source of ['"\\u041"', '"\\z"', '@ "split"']) {
         assert.equal(parseWith(parser, source).hasError, true, source);
     }
+});
+
+test("standalone queries compile and distinguish field names from expressions", (t) => {
+    const queries = {};
+    for (const name of ["highlights", "locals", "folds"]) {
+        const source = readFileSync(path.join(root, "queries", `${name}.scm`), "utf8");
+        const query = new Query(language, source);
+        t.after(() => query.delete());
+        queries[name] = query;
+    }
+
+    const parser = new Parser().setLanguage(language);
+    t.after(() => parser.delete());
+    const tree = parser.parse(`local key = name;
+{
+  static: importbin 'data',
+  [key]: true,
+  'quoted': false,
+  transform(value): std.abs(value),
+  merged: { x: 1 } { y: 2 },
+}`);
+    t.after(() => tree.delete());
+    assert.equal(tree.rootNode.hasError, false);
+
+    const captures = queries.highlights.captures(tree.rootNode);
+    const texts = (name) => captures
+        .filter((capture) => capture.name === name)
+        .map((capture) => capture.node.text);
+    assert.deepEqual(texts("include"), ["importbin"]);
+    assert.deepEqual(texts("string"), ["'data'", "'quoted'"]);
+    assert.deepEqual(texts("field"), ["static", "quoted", "transform", "merged", "x", "y"]);
+    assert.deepEqual(texts("define"), ["key"]);
+    assert.deepEqual(texts("function"), ["transform"]);
+    assert.deepEqual(texts("function.call"), ["abs"]);
+    assert.deepEqual(texts("parameter"), ["value"]);
+    assert.deepEqual(texts("text.danger"), []);
 });
 
 test("adding the trim marker incrementally updates the start token", (t) => {

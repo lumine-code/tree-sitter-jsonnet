@@ -22,7 +22,6 @@
 [
   (local)
   (tailstrict)
-  "function"
   "assert"
   "error"
 ] @keyword
@@ -82,57 +81,21 @@
   "importbin"
 ] @include
 
-; References
-
-; Make reference same color as parameter 
-; (may incur performance issues on big files)
-; Depends on locals.scm
-((id) @parameter.reference
- (#is? @parameter.reference parameter))
-
-((id) @function.reference
- (#is? @function.reference function))
-
-((id) @var.reference
- (#is? @var.reference var))
-((id) @define
- (#is? @var.reference var))
-
-; References do not apply to static field IDs
-; Workaround for `(#is-not? local)` not supported
-(fieldname (id) @field)
-(fieldname (string
-             (string_start) @text.strong
-             (string_content) @field
-             (string_end) @text.strong
-           ))
-
-; But it does apply if ID in an expression
-(fieldname
- ("["
-  (id) @parameter.reference
-  "]"
-  (#is? @parameter.reference parameter)))
-(fieldname
- ("["
-  (id) @define
-  "]"
-  (#is? @var.reference var)))
+; Field names
+; Brackets indicate an expression, whose identifier is a variable reference.
+((fieldname (id) @field) @_fieldname
+ (#eq? @_fieldname @field))
+(fieldname (string (string_content) @field))
 
 ; Functions
+((field function: (fieldname (id) @function) @_fieldname)
+ (#eq? @_fieldname @function))
 (field
-  function: (fieldname (id) @function))
-(field
-  function: (fieldname
-              (string
-                (string_start) @text.strong
-                (string_content) @function
-                (string_end) @text.strong
-              )))
+  function: (fieldname (string (string_content) @function)))
 (param
   identifier: (id) @parameter)
 
-(bind (id) @define)
+(bind !function . (id) @define)
 (bind function: (id) @function)
 
 ; Function call
@@ -151,14 +114,6 @@
     )
   )?
   ")"
-)
-
-; Emphasize implicit plus usage
-(implicit_plus
-  (_ "}"? @text.danger)
-  (object
-    "{" @text.danger
-  )
 )
 
 ; ERROR
