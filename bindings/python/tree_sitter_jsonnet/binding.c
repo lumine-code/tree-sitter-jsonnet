@@ -2,10 +2,10 @@
 
 typedef struct TSLanguage TSLanguage;
 
-TSLanguage *tree_sitter_jsonnet(void);
+const TSLanguage *tree_sitter_jsonnet(void);
 
 static PyObject* _binding_language(PyObject *self, PyObject *args) {
-    return PyLong_FromVoidPtr(tree_sitter_jsonnet());
+    return PyCapsule_New((void *)tree_sitter_jsonnet(), "tree_sitter.Language", NULL);
 }
 
 static PyMethodDef methods[] = {
