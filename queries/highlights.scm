@@ -82,16 +82,17 @@
 ] @include
 
 ; Field names
-; Brackets indicate an expression, whose identifier is a variable reference.
+; Brackets indicate an expression, so its children keep their own scopes.
 ((fieldname (id) @field) @_fieldname
  (#eq? @_fieldname @field))
-(fieldname (string (string_content) @field))
+((fieldname (string (string_content) @field)) @_fieldname
+ (#not-match? @_fieldname "^\\["))
 
 ; Functions
 ((field function: (fieldname (id) @function) @_fieldname)
  (#eq? @_fieldname @function))
-(field
-  function: (fieldname (string (string_content) @function)))
+((field function: (fieldname (string (string_content) @function)) @_fieldname)
+ (#not-match? @_fieldname "^\\["))
 (param
   identifier: (id) @parameter)
 

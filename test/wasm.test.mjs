@@ -121,6 +121,9 @@ test("standalone queries compile and distinguish field names from expressions", 
   static: importbin 'data',
   [key]: true,
   'quoted': false,
+  ["computed"]: true,
+  'namedMethod'(a): a,
+  ["computedMethod"](b): b,
   transform(value): std.abs(value),
   merged: { x: 1 } { y: 2 },
 }`);
@@ -132,12 +135,12 @@ test("standalone queries compile and distinguish field names from expressions", 
         .filter((capture) => capture.name === name)
         .map((capture) => capture.node.text);
     assert.deepEqual(texts("include"), ["importbin"]);
-    assert.deepEqual(texts("string"), ["'data'", "'quoted'"]);
-    assert.deepEqual(texts("field"), ["static", "quoted", "transform", "merged", "x", "y"]);
+    assert.deepEqual(texts("string"), ["'data'", "'quoted'", '"computed"', "'namedMethod'", '"computedMethod"']);
+    assert.deepEqual(texts("field"), ["static", "quoted", "namedMethod", "transform", "merged", "x", "y"]);
     assert.deepEqual(texts("define"), ["key"]);
-    assert.deepEqual(texts("function"), ["transform"]);
+    assert.deepEqual(texts("function"), ["namedMethod", "transform"]);
     assert.deepEqual(texts("function.call"), ["abs"]);
-    assert.deepEqual(texts("parameter"), ["value"]);
+    assert.deepEqual(texts("parameter"), ["a", "b", "value"]);
     assert.deepEqual(texts("text.danger"), []);
 });
 
