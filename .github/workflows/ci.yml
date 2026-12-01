@@ -42,6 +42,19 @@ jobs:
       - run: npm ci
       - run: npm run generate
       - run: git diff --exit-code -- src
+      - name: Fetch Binaryen for the Intel macOS runner
+        if: matrix.os == 'macos-15-intel'
+        run: |
+          # Tree-sitter CLI 0.27.2 uses Binaryen 132. A per-run URL bypasses expired release redirects.
+          directory="$RUNNER_TEMP/tree-sitter-binaryen"
+          archive="$RUNNER_TEMP/binaryen.tar.gz"
+          url="https://github.com/WebAssembly/binaryen/releases/download/version_132/binaryen-version_132-x86_64-macos.tar.gz"
+          curl --fail --location --silent --show-error --retry 3 --retry-all-errors \
+            --output "$archive" "$url?run=$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          printf '%s  %s\n' 40c3de90bb3766bd0282a895e139a6f50253dba49b4f5bb89e66faca162d832e "$archive" | shasum -a 256 -c
+          mkdir -p "$directory"
+          tar -xzf "$archive" -C "$directory" --strip-components=1
+          printf 'TREE_SITTER_BINARYEN_PATH=%s\n' "$directory" >> "$GITHUB_ENV"
       - run: npm test
       - run: npm run build:wasm
       - run: npm pack --dry-run
