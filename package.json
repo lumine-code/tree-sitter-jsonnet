@@ -36,9 +36,9 @@
   },
   "devDependencies": {
     "tree-sitter": "0.25.1",
-    "tree-sitter-cli": "0.27.2",
+    "tree-sitter-cli": "0.27.3",
     "prebuildify": "^6.0.1",
-    "web-tree-sitter": "0.27.2"
+    "web-tree-sitter": "0.27.3"
   },
   "peerDependencies": {
     "tree-sitter": "^0.21.0 || ^0.22.0 || ^0.25.1"
